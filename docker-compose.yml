@@ -1,0 +1,31 @@
+services:
+  db:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_USER: billz
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD}
+      POSTGRES_DB: billz
+    volumes: [pgdata:/var/lib/postgresql/data]
+  app:
+    build: .
+    restart: always
+    depends_on: [db]
+    ports: ["3000:3000"]
+    environment:
+      DATABASE_URL: postgresql://billz:${DB_PASSWORD}@db:5432/billz
+      ADMIN_PHONE: ${ADMIN_PHONE:?set ADMIN_PHONE}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
+      SHOP_NAME: ${SHOP_NAME:-Магазин}
+      BILLZ_SECRET_TOKEN: ${BILLZ_SECRET_TOKEN:-}
+  backup:
+    image: postgres:16
+    restart: always
+    depends_on: [db]
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes: [./backups:/backups]
+    # ежедневный pg_dump, хранение 30 дней (старые файлы вычищает logrotate-подобный prune ниже)
+    entrypoint: ["sh", "-c", "while true; do pg_dump -h db -U billz billz | gzip > /backups/billz-$$(date +%F).sql.gz; ls -1t /backups/*.sql.gz | tail -n +31 | xargs -r rm; sleep 86400; done"]
+volumes:
+  pgdata:
