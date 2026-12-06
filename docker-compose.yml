@@ -9,6 +9,7 @@ services:
     volumes: [pgdata:/var/lib/postgresql/data]
   app:
     build: .
+    image: billz-app
     restart: always
     depends_on: [db]
     ports: ["3000:3000"]
@@ -18,6 +19,18 @@ services:
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set ADMIN_PASSWORD}
       SHOP_NAME: ${SHOP_NAME:-Магазин}
       BILLZ_SECRET_TOKEN: ${BILLZ_SECRET_TOKEN:-}
+  bot:
+    # Telegram-бот: тот же образ, что у программы; работает с той же базой и той же логикой продаж
+    image: billz-app
+    pull_policy: never
+    restart: always
+    depends_on: [app]
+    environment:
+      DATABASE_URL: postgresql://billz:${DB_PASSWORD}@db:5432/billz
+      ADMIN_PHONE: ${ADMIN_PHONE}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_ALLOWED_IDS: ${TELEGRAM_ALLOWED_IDS:-}
+    command: ["npx", "tsx", "bot/index.ts"]
   backup:
     image: postgres:16
     restart: always
