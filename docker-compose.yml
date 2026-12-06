@@ -26,6 +26,7 @@ services:
       PGPASSWORD: ${DB_PASSWORD}
     volumes: [./backups:/backups]
     # ежедневный pg_dump, хранение 30 дней (старые файлы вычищает logrotate-подобный prune ниже)
-    entrypoint: ["sh", "-c", "while true; do pg_dump -h db -U billz billz | gzip > /backups/billz-$$(date +%F).sql.gz; ls -1t /backups/*.sql.gz | tail -n +31 | xargs -r rm; sleep 86400; done"]
+    # сначала ждём, пока база примет подключения, иначе первый дамп после перезапуска пустой
+    entrypoint: ["sh", "-c", "until pg_isready -q -h db -U billz; do sleep 5; done; while true; do pg_dump -h db -U billz billz | gzip > /backups/billz-$$(date +%F).sql.gz; ls -1t /backups/*.sql.gz | tail -n +31 | xargs -r rm; sleep 86400; done"]
 volumes:
   pgdata:
